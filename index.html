@@ -1,0 +1,724 @@
+# -*- coding: utf-8 -*-
+"""
+Created on Mon Dec 14 06:10:42 2026
+
+@author: kakoyama
+"""
+
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Violin Tuner &amp; Note Monitor</title>
+  <style>
+    :root {
+      --bg: #f6f8fb;
+      --card: #ffffff;
+      --border: #d8dee9;
+      --text: #1f2937;
+      --muted: #6b7280;
+      --accent: #1f4e78;
+      --ok: #2e7d32;
+      --ok-bg: #e6f7ed;
+      --flat: #1565c0;
+      --sharp: #c62828;
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      margin: 0;
+      padding: 16px;
+      font-family: "Meiryo", "Hiragino Kaku Gothic ProN", "Noto Sans JP", system-ui, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+    }
+
+    .container {
+      max-width: 760px;
+      margin: 0 auto;
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      box-shadow: 0 4px 16px rgba(0, 0, 0, 0.05);
+      overflow: hidden;
+    }
+
+    .top-bar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      background: #f2f4f7;
+      padding: 10px 16px;
+      border-bottom: 1px solid var(--border);
+      font-size: 14px;
+    }
+
+    .a4-group {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .a4-group label {
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+    }
+
+    .open-strings {
+      font-weight: 700;
+      color: #2c5282;
+    }
+
+    .controls-row {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 10px 18px;
+      border-bottom: 1px solid #eef2f6;
+      font-size: 13px;
+    }
+
+    .slider-wrap {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px;
+      color: #444;
+    }
+
+    input[type="range"] {
+      width: 190px;
+      cursor: pointer;
+    }
+
+    .btn {
+      padding: 7px 14px;
+      font-size: 13px;
+      font-family: inherit;
+      border: 1px solid #cbd5e1;
+      border-radius: 6px;
+      background: #ffffff;
+      color: var(--text);
+      cursor: pointer;
+      transition: background 0.15s ease;
+    }
+
+    .btn:hover {
+      background: #f1f5f9;
+    }
+
+    .btn-primary {
+      background: var(--accent);
+      color: #ffffff;
+      border-color: var(--accent);
+      font-weight: 600;
+    }
+
+    .btn-primary:hover {
+      background: #163a5a;
+    }
+
+    .btn-stop {
+      background: #fef2f2;
+      color: #991b1b;
+      border-color: #fecaca;
+    }
+
+    .btn-stop:hover {
+      background: #fee2e2;
+    }
+
+    .tuner-section {
+      text-align: center;
+      padding: 14px 18px 18px;
+    }
+
+    .note-display {
+      font-size: clamp(72px, 16vw, 112px);
+      font-weight: 800;
+      line-height: 1.05;
+      color: var(--accent);
+      font-family: "Helvetica Neue", Arial, sans-serif;
+      margin: 4px 0;
+    }
+
+    .cents-display {
+      font-size: clamp(16px, 3vw, 22px);
+      font-weight: 700;
+      color: var(--muted);
+      min-height: 32px;
+      margin-bottom: 10px;
+    }
+
+    .meter-wrap {
+      display: flex;
+      justify-content: center;
+      margin: 4px 0 10px;
+    }
+
+    canvas#meterCanvas {
+      width: 100%;
+      max-width: 580px;
+      height: 74px;
+      background: #ffffff;
+      border: 1px solid #cccccc;
+      border-radius: 6px;
+    }
+
+    .status-display {
+      font-size: 13px;
+      color: #555555;
+      min-height: 20px;
+      margin-bottom: 10px;
+    }
+
+    .action-buttons {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      gap: 8px;
+    }
+
+    .history-section {
+      padding: 0 20px 20px;
+    }
+
+    .history-title {
+      font-size: 13px;
+      font-weight: 700;
+      margin-bottom: 6px;
+      color: var(--text);
+    }
+
+    textarea#notesLog {
+      width: 100%;
+      height: 190px;
+      padding: 10px 12px;
+      font-family: Consolas, "Courier New", monospace;
+      font-size: 13px;
+      line-height: 1.45;
+      color: var(--text);
+      background: #fafbfc;
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      resize: vertical;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <!-- 1. 上部設定バー -->
+    <div class="top-bar">
+      <div class="a4-group">
+        <strong>基準 A4:</strong>
+        <label><input type="radio" name="a4Hz" value="440" /> 440Hz</label>
+        <label><input type="radio" name="a4Hz" value="441" /> 441Hz</label>
+        <label><input type="radio" name="a4Hz" value="442" checked /> 442Hz</label>
+      </div>
+      <div class="open-strings">開放弦: G3 - D4 - A4 - E5</div>
+    </div>
+
+    <!-- 2. マイク開始/停止 & しきい値スライダー -->
+    <div class="controls-row">
+      <div>
+        <button id="toggleMicBtn" class="btn btn-primary" type="button">マイク開始</button>
+      </div>
+      <div class="slider-wrap">
+        <label for="thresholdSlider">無音しきい値（左ほど小さな音も拾う）:</label>
+        <input id="thresholdSlider" type="range" min="0.001" max="0.030" step="0.001" value="0.005" />
+        <span id="thresholdVal">0.005</span>
+      </div>
+    </div>
+
+    <!-- 3. リアルタイム表示・チューニングメーター -->
+    <div class="tuner-section">
+      <div id="noteDisplay" class="note-display">--</div>
+      <div id="centsDisplay" class="cents-display">「マイク開始」を押してバイオリンを弾いてください</div>
+
+      <div class="meter-wrap">
+        <canvas id="meterCanvas" width="580" height="74"></canvas>
+      </div>
+
+      <div id="statusDisplay" class="status-display">待機中</div>
+
+      <div class="action-buttons">
+        <button id="showNowBtn" class="btn" type="button">今すぐ全音符を表示</button>
+        <button id="clearBtn" class="btn" type="button">履歴クリア</button>
+      </div>
+    </div>
+
+    <!-- 4. 3秒無音後に表示される全音符一覧 -->
+    <div class="history-section">
+      <div class="history-title">演奏された音符一覧（3秒無音で自動更新）</div>
+      <textarea id="notesLog" readonly placeholder="ここに演奏された音列と詳細ログが表示されます。"></textarea>
+    </div>
+  </div>
+
+  <script>
+    // --- 基本設定 ---
+    const FFT_SIZE = 4096;
+    const SILENCE_TIMEOUT_SEC = 3.0;
+    const MIN_FREQ = 180.0;
+    const MAX_FREQ = 3200.0;
+    const STABLE_FRAMES_REQUIRED = 3;
+    const IN_TUNE_CENTS = 5.0;
+
+    const NOTE_NAMES = ["C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"];
+
+    // --- DOM要素 ---
+    const toggleMicBtn = document.getElementById("toggleMicBtn");
+    const thresholdSlider = document.getElementById("thresholdSlider");
+    const thresholdVal = document.getElementById("thresholdVal");
+    const noteDisplay = document.getElementById("noteDisplay");
+    const centsDisplay = document.getElementById("centsDisplay");
+    const statusDisplay = document.getElementById("statusDisplay");
+    const showNowBtn = document.getElementById("showNowBtn");
+    const clearBtn = document.getElementById("clearBtn");
+    const notesLog = document.getElementById("notesLog");
+    const canvas = document.getElementById("meterCanvas");
+    const ctx = canvas.getContext("2d");
+
+    // --- 状態管理 ---
+    let audioCtx = null;
+    let analyser = null;
+    let mediaStream = null;
+    let timeDomainData = null;
+    let rafId = null;
+    let isRunning = false;
+
+    let isSounding = false;
+    let lastSoundTimeSec = null;
+    let summaryShownForCurrentPhrase = false;
+
+    let candidateNote = null;
+    let stableCount = 0;
+    let activeNote = null;
+
+    let recordedNotes = [];
+    let phraseStartTimeSec = null;
+
+    function getSelectedA4() {
+      const checked = document.querySelector('input[name="a4Hz"]:checked');
+      return checked ? parseFloat(checked.value) : 442.0;
+    }
+
+    function getThreshold() {
+      return parseFloat(thresholdSlider.value);
+    }
+
+    function freqToMidi(freq, a4Hz) {
+      return 69.0 + 12.0 * Math.log2(freq / a4Hz);
+    }
+
+    function midiToNoteName(midiNum) {
+      const note = NOTE_NAMES[((midiNum % 12) + 12) % 12];
+      const octave = Math.floor(midiNum / 12) - 1;
+      return `${note}${octave}`;
+    }
+
+    /**
+     * 自己相関法 + 放物線補間による基本周波数 (F0) 推定
+     */
+    function estimatePitchAutocorr(samples, sampleRate, rmsThreshold) {
+      const n = samples.length;
+      if (!n || sampleRate <= 0) return null;
+
+      let mean = 0;
+      for (let i = 0; i < n; i++) mean += samples[i];
+      mean /= n;
+
+      let sumSq = 0;
+      const centered = new Float32Array(n);
+      for (let i = 0; i < n; i++) {
+        const v = samples[i] - mean;
+        centered[i] = v;
+        sumSq += v * v;
+      }
+
+      const rms = Math.sqrt(sumSq / n);
+      if (rms < rmsThreshold) return null;
+
+      // ハン窓適用
+      const windowed = new Float32Array(n);
+      for (let i = 0; i < n; i++) {
+        const win = 0.5 * (1.0 - Math.cos((2.0 * Math.PI * i) / (n - 1)));
+        windowed[i] = centered[i] * win;
+      }
+
+      const minLag = Math.max(1, Math.floor(sampleRate / MAX_FREQ));
+      const maxLag = Math.min(n - 1, Math.floor(sampleRate / MIN_FREQ));
+      if (minLag >= maxLag) return null;
+
+      // lag = 0 のエネルギー
+      let corr0 = 0;
+      for (let i = 0; i < n; i++) {
+        corr0 += windowed[i] * windowed[i];
+      }
+      if (corr0 <= 0) return null;
+
+      let bestLag = -1;
+      let bestVal = -Infinity;
+
+      for (let lag = minLag; lag <= maxLag; lag++) {
+        let sum = 0;
+        const limit = n - lag;
+        for (let i = 0; i < limit; i++) {
+          sum += windowed[i] * windowed[i + lag];
+        }
+        if (sum > bestVal) {
+          bestVal = sum;
+          bestLag = lag;
+        }
+      }
+
+      if (bestLag < 0 || bestVal < corr0 * 0.25) return null;
+
+      // 放物線補間
+      let refinedLag = bestLag;
+      if (bestLag > minLag && bestLag < maxLag) {
+        let prevSum = 0;
+        let nextSum = 0;
+        const pLag = bestLag - 1;
+        const nLag = bestLag + 1;
+        for (let i = 0; i < n - pLag; i++) prevSum += windowed[i] * windowed[i + pLag];
+        for (let i = 0; i < n - nLag; i++) nextSum += windowed[i] * windowed[i + nLag];
+
+        const denom = prevSum - 2.0 * bestVal + nextSum;
+        if (denom !== 0) {
+          refinedLag = bestLag + 0.5 * (prevSum - nextSum) / denom;
+        }
+      }
+
+      if (refinedLag <= 0) return null;
+      const freq = sampleRate / refinedLag;
+      return (freq >= MIN_FREQ && freq <= MAX_FREQ) ? freq : null;
+    }
+
+    /**
+     * チューニングメーター描画
+     */
+    function drawMeter(cents) {
+      const w = canvas.width;
+      const h = canvas.height;
+      const cx = w / 2;
+      const halfSpan = w / 2 - 32;
+
+      ctx.clearRect(0, 0, w, h);
+
+      // ±5 cents 許容ゾーン（薄緑）
+      const zoneHalfPx = (IN_TUNE_CENTS / 50.0) * halfSpan;
+      ctx.fillStyle = "#e6f7ed";
+      ctx.fillRect(cx - zoneHalfPx, 12, zoneHalfPx * 2, h - 30);
+
+      // 目盛り線（-50 〜 +50 cents）
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.font = "11px Helvetica, Arial, sans-serif";
+
+      for (let c = -50; c <= 50; c += 10) {
+        const x = cx + (c / 50.0) * halfSpan;
+        const isCenter = c === 0;
+        const isMajor = Math.abs(c) % 20 === 0;
+        const topY = isCenter ? 14 : (isMajor ? 22 : 28);
+
+        ctx.strokeStyle = isCenter ? "#2e7d32" : "#888888";
+        ctx.lineWidth = isCenter ? 3 : 1;
+        ctx.beginPath();
+        ctx.moveTo(x, topY);
+        ctx.lineTo(x, h - 22);
+        ctx.stroke();
+
+        if (c === -50 || c === -20 || c === 0 || c === 20 || c === 50) {
+          ctx.fillStyle = "#555555";
+          const label = c === 0 ? "0" : (c > 0 ? `+${c}` : `${c}`);
+          ctx.fillText(label, x, h - 10);
+        }
+      }
+
+      // 左右ガイド文字
+      ctx.font = "bold 12px Meiryo, sans-serif";
+      ctx.fillStyle = "#1565c0";
+      ctx.textAlign = "left";
+      ctx.fillText("♭ 低い", 14, 15);
+
+      ctx.fillStyle = "#c62828";
+      ctx.textAlign = "right";
+      ctx.fillText("高い ♯", w - 14, 15);
+
+      // 針の描画
+      if (cents !== null && !Number.isNaN(cents)) {
+        const clamped = Math.max(-50.0, Math.min(50.0, cents));
+        const x = cx + (clamped / 50.0) * halfSpan;
+
+        let color = "#c62828";
+        if (Math.abs(cents) <= IN_TUNE_CENTS) {
+          color = "#2e7d32";
+        } else if (cents < 0) {
+          color = "#1565c0";
+        }
+
+        ctx.strokeStyle = color;
+        ctx.lineWidth = 4;
+        ctx.beginPath();
+        ctx.moveTo(x, 18);
+        ctx.lineTo(x, h - 22);
+        ctx.stroke();
+
+        ctx.fillStyle = color;
+        ctx.beginPath();
+        ctx.moveTo(x - 8, 6);
+        ctx.lineTo(x + 8, 6);
+        ctx.lineTo(x, 20);
+        ctx.closePath();
+        ctx.fill();
+      }
+    }
+
+    function updateLiveDisplay(noteStr, freq, cents, sounding) {
+      if (sounding && noteStr && freq !== null && cents !== null) {
+        let color = "#c62828";
+        let guide = `高い（緩める） ▶  ${cents >= 0 ? "+" : ""}${cents.toFixed(1)} cents`;
+
+        if (Math.abs(cents) <= IN_TUNE_CENTS) {
+          color = "#2e7d32";
+          guide = `★ ぴったり！ (${cents >= 0 ? "+" : ""}${cents.toFixed(1)} cents)`;
+        } else if (cents < 0) {
+          color = "#1565c0";
+          guide = `◀ 低い（ペグ/アジャスターを締める）  ${cents.toFixed(1)} cents`;
+        }
+
+        noteDisplay.textContent = noteStr;
+        noteDisplay.style.color = color;
+        centsDisplay.textContent = guide;
+        centsDisplay.style.color = color;
+        statusDisplay.textContent = `検出中: ${noteStr}  |  実測 ${freq.toFixed(1)} Hz`;
+        drawMeter(cents);
+      } else {
+        drawMeter(null);
+        if (lastSoundTimeSec !== null) {
+          const nowSec = performance.now() / 1000.0;
+          const elapsed = nowSec - lastSoundTimeSec;
+          const remain = Math.max(0.0, SILENCE_TIMEOUT_SEC - elapsed);
+          if (!summaryShownForCurrentPhrase) {
+            statusDisplay.textContent = `消音中… 全音符表示まであと ${remain.toFixed(1)} 秒`;
+          } else {
+            statusDisplay.textContent = "停止中（次の音を待つと再開します）";
+          }
+        } else if (isRunning) {
+          statusDisplay.textContent = "待機中（バイオリンを弾いてください）";
+        }
+      }
+    }
+
+    function displayRecordedNotes() {
+      if (recordedNotes.length === 0) {
+        notesLog.value = "記録された音符はありません。\n";
+        return;
+      }
+
+      const seq = recordedNotes.map((item) => item.note).join(" -> ");
+      let out = `【音列（全${recordedNotes.length}音）】\n${seq}\n\n`;
+      out += "【詳細ログ（音名 / 周波数 / 弾き始めのズレ）】\n";
+
+      recordedNotes.forEach((item, idx) => {
+        const num = String(idx + 1).padStart(2, " ");
+        const notePadded = item.note.padEnd(4, " ");
+        const freqStr = item.freq.toFixed(1).padStart(6, " ");
+        const centsStr = `${item.cents >= 0 ? "+" : ""}${item.cents.toFixed(1)}`.padStart(6, " ");
+        const offStr = `+${item.offset.toFixed(2)}s`.padStart(7, " ");
+        out += `${num}. ${notePadded}  (${freqStr} Hz, ${centsStr} cents, ${offStr})\n`;
+      });
+
+      notesLog.value = out;
+    }
+
+    function clearHistory() {
+      recordedNotes = [];
+      phraseStartTimeSec = null;
+      lastSoundTimeSec = null;
+      summaryShownForCurrentPhrase = false;
+      activeNote = null;
+      candidateNote = null;
+      stableCount = 0;
+
+      noteDisplay.textContent = "--";
+      noteDisplay.style.color = "#1f4e78";
+      centsDisplay.textContent = isRunning
+        ? "音を出すとズレが表示されます"
+        : "「マイク開始」を押してバイオリンを弾いてください";
+      centsDisplay.style.color = "#666666";
+      statusDisplay.textContent = "履歴をクリアしました";
+      notesLog.value = "";
+      drawMeter(null);
+    }
+
+    function processAudioFrame() {
+      if (!isRunning || !analyser || !audioCtx) return;
+
+      analyser.getFloatTimeDomainData(timeDomainData);
+      const nowSec = performance.now() / 1000.0;
+      const rmsThresh = getThreshold();
+      const a4Hz = getSelectedA4();
+
+      const freq = estimatePitchAutocorr(timeDomainData, audioCtx.sampleRate, rmsThresh);
+
+      if (freq !== null) {
+        const midiFloat = freqToMidi(freq, a4Hz);
+        const midiRounded = Math.round(midiFloat);
+        const cents = (midiFloat - midiRounded) * 100.0;
+        const noteStr = midiToNoteName(midiRounded);
+
+        if (!isSounding) {
+          isSounding = true;
+          summaryShownForCurrentPhrase = false;
+          if (phraseStartTimeSec === null) {
+            phraseStartTimeSec = nowSec;
+          }
+        }
+
+        lastSoundTimeSec = nowSec;
+
+        if (noteStr === candidateNote) {
+          stableCount += 1;
+        } else {
+          candidateNote = noteStr;
+          stableCount = 1;
+        }
+
+        if (stableCount >= STABLE_FRAMES_REQUIRED && noteStr !== activeNote) {
+          activeNote = noteStr;
+          recordedNotes.push({
+            note: noteStr,
+            freq: freq,
+            cents: cents,
+            offset: nowSec - phraseStartTimeSec,
+          });
+        }
+
+        updateLiveDisplay(noteStr, freq, cents, true);
+      } else {
+        candidateNote = null;
+        stableCount = 0;
+        if (isSounding) {
+          isSounding = false;
+          activeNote = null;
+        }
+
+        if (
+          !isSounding &&
+          lastSoundTimeSec !== null &&
+          !summaryShownForCurrentPhrase &&
+          (nowSec - lastSoundTimeSec) >= SILENCE_TIMEOUT_SEC
+        ) {
+          summaryShownForCurrentPhrase = true;
+          displayRecordedNotes();
+        }
+
+        updateLiveDisplay(null, null, null, false);
+      }
+
+      rafId = requestAnimationFrame(processAudioFrame);
+    }
+
+    async function startMicrophone() {
+      try {
+        if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+          alert("このブラウザはマイク入力（getUserMedia）に対応していないか、HTTPS環境ではありません。");
+          return;
+        }
+
+        mediaStream = await navigator.mediaDevices.getUserMedia({
+          audio: {
+            echoCancellation: false,
+            noiseSuppression: false,
+            autoGainControl: false,
+          },
+          video: false,
+        });
+
+        const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+        audioCtx = new AudioContextClass();
+        if (audioCtx.state === "suspended") {
+          await audioCtx.resume();
+        }
+
+        const source = audioCtx.createMediaStreamSource(mediaStream);
+        analyser = audioCtx.createAnalyser();
+        analyser.fftSize = FFT_SIZE;
+        source.connect(analyser);
+
+        timeDomainData = new Float32Array(analyser.fftSize);
+        isRunning = true;
+
+        toggleMicBtn.textContent = "マイク停止";
+        toggleMicBtn.classList.remove("btn-primary");
+        toggleMicBtn.classList.add("btn-stop");
+        centsDisplay.textContent = "音を出すとズレが表示されます";
+        centsDisplay.style.color = "#666666";
+        statusDisplay.textContent = "待機中（バイオリンを弾いてください）";
+
+        rafId = requestAnimationFrame(processAudioFrame);
+      } catch (err) {
+        alert(`マイクの開始に失敗しました: ${err.message || err}`);
+      }
+    }
+
+    function stopMicrophone() {
+      isRunning = false;
+      if (rafId !== null) {
+        cancelAnimationFrame(rafId);
+        rafId = null;
+      }
+      if (mediaStream) {
+        mediaStream.getTracks().forEach((track) => track.stop());
+        mediaStream = null;
+      }
+      if (audioCtx) {
+        audioCtx.close();
+        audioCtx = null;
+      }
+      analyser = null;
+      isSounding = false;
+      activeNote = null;
+      candidateNote = null;
+      stableCount = 0;
+
+      toggleMicBtn.textContent = "マイク開始";
+      toggleMicBtn.classList.remove("btn-stop");
+      toggleMicBtn.classList.add("btn-primary");
+      statusDisplay.textContent = "マイク停止中";
+      drawMeter(null);
+    }
+
+    // --- イベント登録 ---
+    toggleMicBtn.addEventListener("click", () => {
+      if (isRunning) {
+        stopMicrophone();
+      } else {
+        startMicrophone();
+      }
+    });
+
+    thresholdSlider.addEventListener("input", () => {
+      thresholdVal.textContent = parseFloat(thresholdSlider.value).toFixed(3);
+    });
+
+    showNowBtn.addEventListener("click", displayRecordedNotes);
+    clearBtn.addEventListener("click", clearHistory);
+
+    // 初期メーター描画
+    drawMeter(null);
+  </script>
+</body>
+</html>
